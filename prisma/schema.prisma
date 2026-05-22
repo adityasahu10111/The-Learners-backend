@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────
+// Enums
+// ─────────────────────────────────────────
+
+enum Role {
+  student
+  tutor
+  brand_promoter
+}
+
+enum CoinTxnType {
+  earned_video
+  earned_quiz
+  spent_course
+  bonus_streak
+  refund
+}
+
+enum CampaignStatus {
+  draft
+  active
+  paused
+  completed
+}
+
+// ─────────────────────────────────────────
+// User
+// ─────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  firstName    String
+  lastName     String?
+  role         Role
+  coinBalance  Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  refreshTokens RefreshToken[]
+  enrollments   Enrollment[]
+  coinTxns      CoinTransaction[]
+  courses       Course[]
+  campaigns     Campaign[]
+  videoViews    VideoView[]
+
+  @@map("users")
+}
+
+// ─────────────────────────────────────────
+// Auth
+// ─────────────────────────────────────────
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("refresh_tokens")
+}
+
+// ─────────────────────────────────────────
+// Courses
+// ─────────────────────────────────────────
+
+model Course {
+  id           String   @id @default(cuid())
+  title        String
+  description  String?
+  thumbnailUrl String?
+  tutorId      String
+  tutor        User     @relation(fields: [tutorId], references: [id])
+  priceCoins   Int      @default(0)
+  published    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  enrollments Enrollment[]
+
+  @@map("courses")
+}
+
+model Enrollment {
+  id          String    @id @default(cuid())
+  studentId   String
+  courseId    String
+  student     User      @relation(fields: [studentId], references: [id])
+  course      Course    @relation(fields: [courseId], references: [id])
+  progress    Int       @default(0)
+  enrolledAt  DateTime  @default(now())
+  completedAt DateTime?
+
+  @@unique([studentId, courseId])
+  @@map("enrollments")
+}
+
+// ─────────────────────────────────────────
+// Coins
+// ─────────────────────────────────────────
+
+model CoinTransaction {
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id])
+  amount      Int
+  type        CoinTxnType
+  description String?
+  createdAt   DateTime    @default(now())
+
+  @@map("coin_transactions")
+}
+
+// ─────────────────────────────────────────
+// Brand / Campaigns
+// ─────────────────────────────────────────
+
+model Campaign {
+  id           String         @id @default(cuid())
+  brandId      String
+  brand        User           @relation(fields: [brandId], references: [id])
+  title        String
+  videoUrl     String?
+  budgetRupees Int
+  budgetSpent  Int            @default(0)
+  coinsPerView Int            @default(7)
+  status       CampaignStatus @default(draft)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  views VideoView[]
+
+  @@map("campaigns")
+}
+
+model VideoView {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  campaignId  String
+  campaign    Campaign @relation(fields: [campaignId], references: [id])
+  passedQuiz  Boolean  @default(false)
+  coinsEarned Int      @default(0)
+  viewedAt    DateTime @default(now())
+
+  @@unique([userId, campaignId])
+  @@map("video_views")
+}
